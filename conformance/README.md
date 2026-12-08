@@ -1,11 +1,11 @@
-# Conformance — `sid/0.1`
+# Conformance — `sid/0.1` and `sid/0.2`
 
 A certificate is conformant when **all** of these hold. Schema validity alone proves
 nothing about the hash or the chain.
 
 | # | Check | Enforced by |
 |---|---|---|
-| 1 | `schema/sid.schema.json` validates | Ajv (`npm test`) |
+| 1 | `schema/sid.schema.json` validates | Ajv2020 (`npm test`) |
 | 2 | `hash` recomputes from the canonical body | `verifySid()` / `verify_sid()` |
 | 3 | `acting_hash` recomputes from the acting keys | `verifySid()` / `verify_sid()` |
 | 4 | `identity.odu_link == (odu_primary << 8) \| odu_secondary` | both |
@@ -15,10 +15,17 @@ nothing about the hash or the chain.
 | 8 | `time.anchored` requires `ots_proof` **and** `ots_status: "complete"` **and** `clock_source: "okf"` | both |
 | 9 | `time.calendar.{epoch,cycle,phase}` are non-negative integers | both |
 | 10 | no `seed`/`mnemonic`/`private_key`/`nsec`/`secret` in `genesis` or `identity` | both |
+| 11 | `character.genome_version` positive integer; `genome_hash` 64-hex | both |
+| 12 | every character hash field / renderer binding / reference sheet hash is 64-hex | both |
+| 13 | each binding reference has non-empty `kind` and 64-hex `hash`; no secrets at any depth in `character`/`bindings` | both |
+| 14 | `profiles` known and versioned; profile-specific fields need their declared profile; core-only passes | both |
+| 15 | TypeScript and Python give the same verdict for every vector | both |
 
 Every rule is **data-only** — no Odù corpus, no network, no clock — so any
-implementation can enforce all ten against a certificate it received from
+implementation can enforce all of them against a certificate it received from
 someone else.
+
+`sid/0.1` documents are checked by rules 1–10 only; the 0.2 sections are absent.
 
 ## Verification parity — `conformance/vectors.json`
 
@@ -36,8 +43,9 @@ standard is supposed to make impossible to miss.
 Vectors cover: valid minimal/full, a tampered acting field, a bad `odu_link`, a
 Calabash reading that contradicts its address, an anchored certificate on a
 pending proof, one with the wrong clock, a correctly anchored one, a v1 carrying
-a chain, a secret in `genesis`, a non-integer calendar coordinate, and a
-zero version.
+a chain, a secret in `genesis`, a non-integer calendar coordinate, a zero
+version, a core-only 0.2 certificate, a declared-eco 0.2 certificate, an
+undeclared profile field, and a tampered character genome.
 
 ## Schema nullability
 
@@ -49,8 +57,10 @@ wrong in a way that only shows up on live data.
 
 ## Fixtures
 
-- `fixtures/minimal-sid.json` — v1, unanchored (`status: cast`), minimum required fields.
-- `fixtures/full-sid.json` — v1, anchored (`status: live`), every section populated.
+- `fixtures/minimal-sid.json` — v0.1, v1, unanchored (`status: cast`), minimum required fields.
+- `fixtures/full-sid.json` — v0.1, v1, anchored (`status: live`), every section populated.
+- `fixtures/core-only-0.2.json` — v0.2, no profile, with character and bindings.
+- `fixtures/eco-profile-0.2.json` — v0.2, declared `eco` profile with an `eco` field.
 
 Fixtures are authored as **bodies** (no hashes) and stamped by the implementation:
 
@@ -68,7 +78,7 @@ The hash must be byte-identical between implementations:
 python3 - <<'PY'
 import json, sys; sys.path.insert(0, "implementations/python")
 import canonical
-for n in ("minimal-sid", "full-sid"):
+for n in ("minimal-sid", "full-sid", "core-only-0.2", "eco-profile-0.2"):
     c = json.load(open(f"conformance/fixtures/{n}.json"))
     assert canonical.canonical_hash(c) == c["hash"], n
     assert canonical.acting_hash(c) == c["acting_hash"], n
@@ -76,7 +86,7 @@ print("python == typescript")
 PY
 ```
 
-Both fixtures currently agree byte-for-byte. If a change to either canonicalizer breaks that,
+All four fixtures currently agree byte-for-byte. If a change to either canonicalizer breaks that,
 the change is wrong — not the fixture.
 
 ## Birth event

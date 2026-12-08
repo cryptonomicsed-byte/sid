@@ -1,10 +1,16 @@
 /**
- * sid.ts — SID (Sovereign ID / Super Intelligence Document) core, `sid/0.1`.
+ * sid.ts — SID (Sovereign ID / Super Intelligence Document) core, `sid/0.1` and
+ * `sid/0.2`.
  *
  * A SID is an agent birth certificate: issuing v1 is the birth, and every later
  * version is a mutation chained by hash. The canonicalization and hash contract
  * are inherited from card-protocol (see canonical.ts); the business-card format
  * stays there.
+ *
+ * `sid/0.2` adds the universal core/profile separation (`profiles`), the
+ * character section and the contact/payment `bindings`. Both formats are still
+ * verified by this module: a `sid/0.1` document must keep its byte-identical
+ * verdict.
  *
  * Everything here is deterministic and offline. Signing a Nostr event is NOT done
  * here: an unsigned event template is returned so the key-holding gatekeeper (not
@@ -12,13 +18,32 @@
  */
 import { createHash } from "crypto";
 import { canonicalJson, canonicalHash } from "./canonical";
+import { validateCharacter, validateBindings } from "./character";
+import { validateProfiles, declaredProfiles } from "./profiles";
 
-export const FORMAT = "sid/0.1";
+export const FORMAT_0_1 = "sid/0.1";
+export const FORMAT_0_2 = "sid/0.2";
+export const FORMATS = [FORMAT_0_1, FORMAT_0_2] as const;
+export const LATEST_FORMAT = FORMAT_0_2;
+/** Legacy alias: the format `sid/0.1` shipped with. New documents should use
+ *  `LATEST_FORMAT`. */
+export const FORMAT = FORMAT_0_1;
 export const BIRTH_EVENT_KIND = 30401;
 
 /** The keys an agent may ACT on. Genesis, time, provenance, changelog and
- *  appendix are attestation/history, so a re-anchor never forces a reload. */
-export const ACTING_KEYS = ["identity", "capabilities", "memory", "lifecycle", "status"] as const;
+ *  appendix are attestation/history, so a re-anchor never forces a reload.
+ *  `sid/0.2` (DECISIONS-2026-12-07 §1): `character` and `bindings` join the
+ *  acting keys — a genome swap or a payment-binding change is an acting change.
+ *  Absent keys are skipped, so every v0.1 acting_hash is unchanged. */
+export const ACTING_KEYS = [
+  "identity",
+  "capabilities",
+  "memory",
+  "lifecycle",
+  "status",
+  "character",
+  "bindings",
+] as const;
 
 export const STATUSES = ["cast", "live", "suspended", "retired"] as const;
 
@@ -62,7 +87,7 @@ export function verifySid(cert: any, previous?: any): { ok: boolean; errors: str
   const add = (m: string) => errors.push(m);
   if (!cert || typeof cert !== "object") return { ok: false, errors: ["not an object"] };
 
-  if (cert.format !== FORMAT) add(`format must be ${FORMAT}`);
+  if (!FORMATS.includes(cert.format)) add(`format must be one of ${FORMATS.join(", ")}`);
   if (typeof cert.id !== "string" || !ID_RE.test(cert.id)) add("id must match sid_<slug>");
   if (!Number.isInteger(cert.version) || cert.version < 1) add("version must be an integer >= 1");
   if (!STATUSES.includes(cert.status)) add("status must be cast|live|suspended|retired");
@@ -106,6 +131,10 @@ export function verifySid(cert: any, previous?: any): { ok: boolean; errors: str
       }
     }
   }
+
+  if (cert.character !== undefined) for (const e of validateCharacter(cert.character)) add(e);
+  if (cert.bindings !== undefined) for (const e of validateBindings(cert.bindings)) add(e);
+  for (const e of validateProfiles(cert)) add(e);
 
   if (!HEX64.test(String(cert.hash || ""))) add("hash must be 64-hex");
   else if (sidHash(cert) !== cert.hash) add("hash does not match the canonical body");
@@ -156,17 +185,42 @@ export function verifySid(cert: any, previous?: any): { ok: boolean; errors: str
     if (cert.genesis && cert.genesis[forbidden] !== undefined) add(`genesis must not carry ${forbidden}`);
     if (cert.identity && cert.identity[forbidden] !== undefined) add(`identity must not carry ${forbidden}`);
   }
+  // `sid/0.2`: no key material anywhere in character or bindings either.
+  for (const section of ["character", "bindings"]) {
+    for (const leaf of forbiddenLeaves(cert[section])) add(`${section} must not carry ${leaf}`);
+  }
 
   return { ok: errors.length === 0, errors };
 }
 
+const FORBIDDEN_SECRETS = ["seed", "mnemonic", "private_key", "nsec", "secret"];
+/** Every forbidden key name found anywhere inside a section (nested included). */
+function forbiddenLeaves(v: any, seen: string[] = []): string[] {
+  if (v === null || typeof v !== "object") return seen;
+  if (Array.isArray(v)) {
+    for (const x of v) forbiddenLeaves(x, seen);
+    return seen;
+  }
+  for (const k of Object.keys(v)) {
+    if (FORBIDDEN_SECRETS.includes(k)) seen.push(k);
+    else forbiddenLeaves(v[k], seen);
+  }
+  return seen;
+}
+
 const SECTION_TITLES: [string, string][] = [
   ["identity", "Identity"],
+  ["character", "Character"],
   ["genesis", "Genesis"],
   ["time", "Time"],
   ["capabilities", "Capabilities"],
+  ["bindings", "Bindings"],
   ["memory", "Memory"],
   ["provenance", "Provenance"],
+  ["profiles", "Profiles"],
+  ["eco", "Eco"],
+  ["studio", "Studio"],
+  ["npc", "NPC"],
   ["lifecycle", "Lifecycle"],
 ];
 
@@ -174,7 +228,8 @@ const SECTION_TITLES: [string, string][] = [
 export function emitSidMd(cert: any, changelog: string[] = cert.changelog || []): string {
   const h = sidHash(cert);
   const ah = actingHash(cert);
-  const fm: string[] = ["---", `format: ${FORMAT}`, `id: ${cert.id}`, `version: ${cert.version}`];
+  const fmt = cert.format || LATEST_FORMAT;
+  const fm: string[] = ["---", `format: ${fmt}`, `id: ${cert.id}`, `version: ${cert.version}`];
   if (cert.version === 1) {
     fm.push("previous_version: null", "previous_hash: none");
   } else {
@@ -218,6 +273,25 @@ function summary(key: string, v: any): string {
         `- skills: ${(v.skills || []).join(", ") || "—"}`,
         `- permissions: ${(v.permissions || []).join(", ") || "—"}`,
       ].join("\n");
+    case "character":
+      return [
+        `- genome: v${v.genome_version} · ${String(v.genome_hash).slice(0, 12)}…`,
+        `- manifest: ${v.manifest_hash ? String(v.manifest_hash).slice(0, 12) + "…" : "—"}`,
+        `- renderers: ${Object.keys(v.renderer_bindings || {}).join(", ") || "—"}`,
+      ].join("\n");
+    case "bindings":
+      return [
+        `- contact refs: ${(v.contact || []).length}`,
+        `- payment refs: ${(v.payment || []).length}`,
+      ].join("\n");
+    case "profiles":
+      return `- declared: ${Object.entries(v)
+        .map(([k, d]: [string, any]) => `${k}@${d.version}`)
+        .join(", ")}`;
+    case "eco":
+    case "studio":
+    case "npc":
+      return `- profile-specific data: ${Object.keys(v).join(", ") || "—"}`;
     case "memory":
       return `- locator: ${v.locator || "—"} · root ${v.namespace_root ? String(v.namespace_root).slice(0, 12) + "…" : "—"}`;
     case "provenance":
@@ -265,8 +339,9 @@ export function birthEvent(
   cert: any,
   opts: { relays?: string[]; includeMemoryLocator?: boolean } = {}
 ): { kind: number; content: string; tags: string[][] } {
+  const fmt = cert.format || LATEST_FORMAT;
   const content: any = {
-    format: FORMAT,
+    format: fmt,
     id: cert.id,
     version: cert.version,
     hash: cert.hash,
@@ -281,10 +356,12 @@ export function birthEvent(
     birth_block_hash: (cert.time && cert.time.birth_block_hash) || null,
   };
   if (opts.includeMemoryLocator) content.memory_locator = (cert.memory && cert.memory.locator) || null;
+  const declared = declaredProfiles(cert);
+  if (declared.length) content.profiles = declared;
 
   const tags: string[][] = [
     ["d", cert.id],
-    ["format", FORMAT],
+    ["format", fmt],
     ["v", String(cert.version)],
     ["hash", cert.hash],
     ["status", cert.status],

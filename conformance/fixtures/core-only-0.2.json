@@ -1,0 +1,75 @@
+{
+  "format": "sid/0.2",
+  "id": "sid_oracle-8",
+  "version": 1,
+  "previous_version": null,
+  "previous_hash": "none",
+  "status": "cast",
+  "born_at": "2026-12-07T09:00:00Z",
+  "updated": "2026-12-07T09:00:00Z",
+  "identity": {
+    "name": "oracle-8",
+    "type": "agent",
+    "odu_link": 4711,
+    "odu_primary": 18,
+    "odu_secondary": 103,
+    "npub": "npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2v9x",
+    "principal": null,
+    "parent": null,
+    "issuer": null
+  },
+  "genesis": {
+    "entropy_source": "ifascript/cowrie-v1",
+    "entropy_commitment": "3f786850e387550fdab836ed7e6dc881de23001b1d0c0f2d4a5c8f9e1b2a3c4d",
+    "seed_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "keygen": "gix_kdf_v1+bipon39"
+  },
+  "time": {
+    "birth_block": 975321,
+    "birth_block_hash": "0000000000000000000159d41e23cc4ba1b2ddc7d8678337347fe9d16ceeb572",
+    "ots_proof": null,
+    "anchored": false
+  },
+  "character": {
+    "genome_version": 1,
+    "genome_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "manifest_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+    "renderer_bindings": {
+      "vrm": "3333333333333333333333333333333333333333333333333333333333333333",
+      "flux": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    "voice_profile_hash": "5555555555555555555555555555555555555555555555555555555555555555",
+    "reference_sheet_hashes": [
+      "6666666666666666666666666666666666666666666666666666666666666666"
+    ]
+  },
+  "bindings": {
+    "contact": [
+      {
+        "kind": "email",
+        "hash": "7777777777777777777777777777777777777777777777777777777777777777"
+      }
+    ],
+    "payment": [
+      {
+        "kind": "account",
+        "provider": "stripe",
+        "hash": "8888888888888888888888888888888888888888888888888888888888888888"
+      }
+    ]
+  },
+  "lifecycle": {
+    "state": "cast",
+    "history": [
+      {
+        "state": "cast",
+        "at": "2026-12-07T09:00:00Z"
+      }
+    ]
+  },
+  "changelog": [
+    "v1 — cast as a core-only sid/0.2 with a character genome and hashed bindings"
+  ],
+  "acting_hash": "6928e6589d06b967d86af02a8bbc0d37f3eb19b6035d4d08a0065b436548af44",
+  "hash": "9747c23bd0507aef44d6479d173c19f1b730e9752d9ea664ba5453b9a674bd5c"
+}

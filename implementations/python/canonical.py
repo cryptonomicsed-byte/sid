@@ -52,6 +52,9 @@ def canonical_hash(cert: dict) -> str:
 
 #: SID acting keys — the fields an agent acts on. Genesis, time, provenance,
 #: changelog and appendix are attestation/history, never acting state.
+#: `sid/0.2` (DECISIONS-2026-12-07 §1) adds `character` and `bindings`: a genome
+#: swap or a payment-binding change is an acting change. Absent keys are skipped,
+#: so every v0.1 acting_hash is unchanged.
 #: MUST match ACTING_KEYS in implementations/typescript/src/sid.ts exactly.
 ACTING_KEYS = (
     "identity",
@@ -59,6 +62,8 @@ ACTING_KEYS = (
     "memory",
     "lifecycle",
     "status",
+    "character",
+    "bindings",
 )
 
 

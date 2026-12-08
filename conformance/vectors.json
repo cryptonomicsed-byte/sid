@@ -103,6 +103,24 @@
       "restamp": true,
       "ok": false,
       "error": "version must be an integer"
+    },
+    { "name": "core-only-valid", "base": "core02", "set": [], "restamp": false, "ok": true },
+    { "name": "eco-profile-valid", "base": "eco02", "set": [], "restamp": false, "ok": true },
+    {
+      "name": "undeclared-profile-field",
+      "base": "eco02",
+      "set": [["profiles", { "game/npc": { "version": "0.1" } }]],
+      "restamp": true,
+      "ok": false,
+      "error": "requires declared profile"
+    },
+    {
+      "name": "character-tamper",
+      "base": "core02",
+      "set": [["character", "genome_hash", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"]],
+      "restamp": false,
+      "ok": false,
+      "error": "hash does not match"
     }
   ]
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sid/0.1 verifier — the Python reference implementation.
+"""sid/0.1 and sid/0.2 verifier — the Python reference implementation.
 
 Mirrors `implementations/typescript/src/sid.ts` rule for rule. Both must return
 the same verdict for the same certificate; `conformance/vectors.json` is the
@@ -15,10 +15,17 @@ that needs the corpus cannot check a certificate it received from someone else.
 import re
 
 from canonical import acting_hash, canonical_hash
+from character import validate_character, validate_bindings
+from profiles import validate_profiles
 
-FORMAT = "sid/0.1"
+FORMAT_0_1 = "sid/0.1"
+FORMAT_0_2 = "sid/0.2"
+FORMATS = (FORMAT_0_1, FORMAT_0_2)
+LATEST_FORMAT = FORMAT_0_2
+#: Legacy alias for the format sid/0.1 shipped with.
+FORMAT = FORMAT_0_1
 BIRTH_EVENT_KIND = 30401
-ACTING_KEYS = ["identity", "capabilities", "memory", "lifecycle", "status"]
+ACTING_KEYS = ["identity", "capabilities", "memory", "lifecycle", "status", "character", "bindings"]
 STATUSES = ["cast", "live", "suspended", "retired"]
 
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -49,8 +56,8 @@ def verify_sid(cert, previous=None):
     if not isinstance(cert, dict):
         return {"ok": False, "errors": ["not an object"]}
 
-    if cert.get("format") != FORMAT:
-        add(f"format must be {FORMAT}")
+    if cert.get("format") not in FORMATS:
+        add(f"format must be one of {', '.join(FORMATS)}")
     if not isinstance(cert.get("id"), str) or not ID_RE.match(cert["id"]):
         add("id must match sid_<slug>")
     if not _is_int(cert.get("version")) or cert["version"] < 1:
@@ -95,6 +102,15 @@ def verify_sid(cert, previous=None):
                     )
                 if not isinstance(cal.get("vessel"), str) or not cal["vessel"]:
                     add("identity.calabash.vessel must name one of the 16 Action Vessels")
+
+    if "character" in cert:
+        for e in validate_character(cert["character"]):
+            add(e)
+    if "bindings" in cert:
+        for e in validate_bindings(cert["bindings"]):
+            add(e)
+    for e in validate_profiles(cert):
+        add(e)
 
     h = cert.get("hash")
     if not isinstance(h, str) or not HEX64.match(h):
@@ -151,5 +167,27 @@ def verify_sid(cert, previous=None):
             sec = cert.get(section)
             if isinstance(sec, dict) and forbidden in sec:
                 add(f"{section} must not carry {forbidden}")
+    # sid/0.2: no key material anywhere in character or bindings either.
+    for section in ("character", "bindings"):
+        for leaf in _forbidden_leaves(cert.get(section)):
+            add(f"{section} must not carry {leaf}")
 
     return {"ok": not errors, "errors": errors}
+
+
+def _forbidden_leaves(v, seen=None):
+    """Every forbidden key name found anywhere inside a section (nested included)."""
+    if seen is None:
+        seen = []
+    if not isinstance(v, (dict, list)):
+        return seen
+    if isinstance(v, list):
+        for x in v:
+            _forbidden_leaves(x, seen)
+        return seen
+    for k, val in v.items():
+        if k in SECRETS:
+            seen.append(k)
+        else:
+            _forbidden_leaves(val, seen)
+    return seen

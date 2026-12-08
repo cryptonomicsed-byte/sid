@@ -20,6 +20,8 @@ import sid  # noqa: E402
 BASES = {
     "minimal": json.load(open(os.path.join(HERE, "fixtures", "minimal-sid.json"))),
     "full": json.load(open(os.path.join(HERE, "fixtures", "full-sid.json"))),
+    "core02": json.load(open(os.path.join(HERE, "fixtures", "core-only-0.2.json"))),
+    "eco02": json.load(open(os.path.join(HERE, "fixtures", "eco-profile-0.2.json"))),
 }
 
 

@@ -16,6 +16,8 @@ const addFormats = require("ajv-formats");
 const schema = require("../../../../schema/sid.schema.json");
 const minimal = require("../../../../conformance/fixtures/minimal-sid.json");
 const full = require("../../../../conformance/fixtures/full-sid.json");
+const core02 = require("../../../../conformance/fixtures/core-only-0.2.json");
+const eco02 = require("../../../../conformance/fixtures/eco-profile-0.2.json");
 
 const ajv = new Ajv({ strict: false });
 addFormats(ajv);
@@ -25,8 +27,13 @@ const fmt = (errors: string[]): string => errors.join("; ");
 
 test("format and acting-key contract are what the spec says", () => {
   assert.equal(s.FORMAT, "sid/0.1");
+  assert.equal(s.LATEST_FORMAT, "sid/0.2");
+  assert.deepEqual([...s.FORMATS], ["sid/0.1", "sid/0.2"]);
   assert.equal(s.BIRTH_EVENT_KIND, 30401);
-  assert.deepEqual([...s.ACTING_KEYS], ["identity", "capabilities", "memory", "lifecycle", "status"]);
+  assert.deepEqual(
+    [...s.ACTING_KEYS],
+    ["identity", "capabilities", "memory", "lifecycle", "status", "character", "bindings"],
+  );
 });
 
 test("minimal fixture: schema-valid and verifySid ok", () => {
@@ -180,7 +187,7 @@ test("anchored requires an attested proof and the OKF clock", () => {
 
 test("conformance vectors: the same verdicts the Python implementation must give", () => {
   const vectors = require("../../../../conformance/vectors.json").vectors;
-  const bases: Record<string, any> = { minimal, full };
+  const bases: Record<string, any> = { minimal, full, core02, eco02 };
   for (const v of vectors) {
     const cert = clone(bases[v.base]);
     for (const op of v.set) {
@@ -228,4 +235,83 @@ test("re-anchoring changes hash but never acting_hash", () => {
   const fb = s.finalizeSid(b);
   assert.equal(s.actingHash(fa), s.actingHash(fb), "acting_hash must not move on a re-anchor");
   assert.notEqual(fa.hash, fb.hash, "hash must move when the record changes");
+});
+
+test("v0.1 acting_hash is unchanged by the v0.2 acting keys", () => {
+  for (const cert of [minimal, full]) {
+    assert.equal(s.actingHash(cert), cert.acting_hash, "absent v0.2 keys must be skipped");
+  }
+});
+
+test("0.2 fixtures: schema-valid, verifySid ok, Markdown round-trip", () => {
+  for (const cert of [core02, eco02]) {
+    assert.equal(validate(cert), true, JSON.stringify(validate.errors));
+    const r = s.verifySid(cert);
+    assert.equal(r.ok, true, fmt(r.errors));
+    assert.deepEqual(s.parseSidMd(s.emitSidMd(cert)), cert);
+  }
+});
+
+test("character and bindings are acting: tampering breaks hash and acting_hash", () => {
+  const badChar = clone(core02);
+  badChar.character.genome_hash = "f".repeat(64);
+  const r = s.verifySid(badChar);
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e: string) => e.includes("hash does not match")), fmt(r.errors));
+  assert.ok(r.errors.some((e: string) => e.includes("acting_hash")), fmt(r.errors));
+
+  const badBind = clone(core02);
+  badBind.bindings.payment[0].hash = "e".repeat(64);
+  const r2 = s.verifySid(badBind);
+  assert.equal(r2.ok, false);
+  assert.ok(r2.errors.some((e: string) => e.includes("acting_hash")), fmt(r2.errors));
+
+  // A restamped genome swap is a new acting state, not a hidden edit.
+  const swapped = clone(core02);
+  swapped.character.genome_hash = "f".repeat(64);
+  const fin = s.finalizeSid(swapped);
+  assert.notEqual(fin.acting_hash, core02.acting_hash);
+  assert.equal(s.verifySid(fin).ok, true, fmt(s.verifySid(fin).errors));
+});
+
+test("profile gate: core-only passes, declared eco passes, undeclared field is rejected", () => {
+  assert.equal(s.verifySid(core02).ok, true, "core-only must pass without any profile");
+  assert.equal(s.verifySid(eco02).ok, true, "declared eco profile must pass");
+
+  const undeclared = clone(eco02);
+  delete undeclared.profiles;
+  const fin = s.finalizeSid(undeclared);
+  const r = s.verifySid(fin);
+  assert.equal(r.ok, false);
+  assert.ok(
+    r.errors.some((e: string) => e.includes('requires declared profile "eco"')),
+    fmt(r.errors),
+  );
+
+  const unknown = clone(core02);
+  unknown.profiles = { "not-a-profile": { version: "1" } };
+  assert.equal(s.verifySid(s.finalizeSid(unknown)).ok, false);
+});
+
+test("secrets are refused inside character and bindings", () => {
+  const c = clone(core02);
+  c.character.renderer_bindings = { vrm: "a".repeat(64), private_key: "x" };
+  const r = s.verifySid(s.finalizeSid(c));
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e: string) => e.includes("must not carry private_key")), fmt(r.errors));
+
+  const b = clone(core02);
+  b.bindings.contact[0].secret = "x";
+  const r2 = s.verifySid(s.finalizeSid(b));
+  assert.equal(r2.ok, false);
+  assert.ok(r2.errors.some((e: string) => e.includes("bindings must not carry secret")), fmt(r2.errors));
+});
+
+test("0.2 birth event carries the new format and the declared profiles", () => {
+  const ev = s.birthEvent(eco02);
+  const tags: Record<string, string> = Object.fromEntries(ev.tags.map(([k, v]: string[]) => [k, v]));
+  assert.equal(tags.format, "sid/0.2");
+  const content = JSON.parse(ev.content);
+  assert.deepEqual(content.profiles, ["eco"]);
+  assert.equal(content.character, undefined, "the announcement does not carry the genome");
 });

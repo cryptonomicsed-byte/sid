@@ -4,7 +4,7 @@
 issuance *constitutes* an agent — identity, genesis, time, capabilities, memory, provenance,
 lifecycle — with every version anchorable to a trustless clock.
 
-- **Format:** `sid/0.1`
+- **Format:** `sid/0.2` (draft); `sid/0.1` documents remain valid and verify unchanged
 - **File:** `SID.md` at the agent root
 - **Status:** draft standard
 
@@ -37,7 +37,7 @@ A birth certificate is not a description. It is the genesis record of an identit
 
 ```yaml
 ---
-format: sid/0.1
+format: sid/0.2
 id: sid_<slug>
 version: 2
 previous_version: 1            # explicit null on v1
@@ -50,8 +50,26 @@ updated: 2026-11-11T01:30:00Z
 ---
 ```
 
-Sections, in order: **1. Identity · 2. Genesis · 3. Time · 4. Capabilities · 5. Memory ·
-6. Provenance · 7. Lifecycle · 8. Changelog · 9. Appendix**.
+Sections, in order: **1. Identity · 2. Character · 3. Genesis · 4. Time · 5. Capabilities ·
+6. Bindings · 7. Memory · 8. Provenance · 9. Profiles · 10. Lifecycle · 11. Changelog ·
+12. Appendix**. Character, Bindings and Profiles are optional 0.2 sections; a 0.1
+document simply has none of them.
+
+## What `sid/0.2` adds
+
+- **`character`** — the canonical, renderer-independent identity of an embodied agent:
+  `genome_version`, `genome_hash`, optional manifest/voice hashes, renderer binding
+  hashes and reference-sheet hashes. Geometry, textures and assets stay external.
+- **`bindings`** — hashed contact and payment references (`kind` + 64-hex `hash`).
+  Never a credential.
+- **`profiles`** — declared optional profiles (`eco`, `studio/agency`, `game/npc`),
+  each versioned. A profile-specific field (`eco`/`studio`/`npc`) without its declared
+  profile is rejected; a core-only SID passes without any profile.
+- **Acting keys** — `character` and `bindings` join the acting layer, so a genome swap
+  or a binding change is an acting change. Absent keys are skipped, so every 0.1
+  `acting_hash` is unchanged.
+
+See `spec/sid-0.2.md`.
 
 ## The hashing contract (inherited, unchanged)
 
@@ -60,8 +78,9 @@ Sections, in order: **1. Identity · 2. Genesis · 3. Time · 4. Capabilities ·
   `json.dumps(obj, sort_keys=True, separators=(",", ":"))`.
 - `hash = sha256(canonicalJson(cert minus "hash" and any "_"-prefixed key))`
 - `acting_hash = sha256(canonicalJson(cert restricted to the acting keys))`
-- Acting keys: `identity`, `capabilities`, `memory`, `lifecycle`, `status`. Genesis, time,
-  provenance, changelog and appendix are attestation and history — never acting state.
+- Acting keys: `identity`, `capabilities`, `memory`, `lifecycle`, `status`, `character`,
+  `bindings`. Genesis, time, provenance, changelog and appendix are attestation and
+  history — never acting state.
 
 ## Secrets never enter the certificate
 
@@ -93,10 +112,11 @@ key, or (by default) the memory locator. See `spec/sid-0.1.md` §9.
 
 | Path | What |
 |---|---|
-| `spec/sid-0.1.md` | The standard: sections, hashing contract, chain rules, birth event, conformance |
-| `schema/sid.schema.json` | JSON Schema 2020-12 for the certificate JSON |
-| `implementations/typescript/` | Canonicalization, hash chain, SID.md emitter / parser / verifier, birth event, tests (`@sid-protocol/core`) |
-| `conformance/fixtures/` | Minimal and full certificate fixtures |
+| `spec/sid-0.2.md` | The current standard: core/profiles, character, bindings, acting keys, conformance |
+| `spec/sid-0.1.md` | The original standard (still valid; kept verbatim) |
+| `schema/sid.schema.json` | JSON Schema 2020-12 for the certificate JSON (both formats) |
+| `implementations/typescript/` | Canonicalization, hash chain, SID.md emitter / parser / verifier, character/profiles rules, birth event, tests (`@sid-protocol/core`) |
+| `conformance/fixtures/` | v0.1 minimal/full and v0.2 core-only/eco-profile certificates |
 
 ## Code
 
@@ -113,6 +133,14 @@ const { emitSidMd, parseSidMd, verifySid, birthEvent } = require("./dist/sid");
 
 A SID is conformant when the schema validates **and** `verifySid()` returns `ok: true`.
 Schema validity alone proves nothing about the hash or the chain.
+
+The schema is JSON Schema **draft 2020-12**. Plain `new Ajv()` throws
+`no schema with key or ref`; use `Ajv2020`:
+
+```js
+const Ajv2020 = require("ajv/dist/2020");
+const validate = new Ajv2020({ strict: false }).compile(schema);
+```
 
 ## License
 
