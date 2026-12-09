@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cryptonomicsed-byte/sid/schema/genome.schema.json",
+  "title": "SID character genome (sid-character-genome/0.1-draft)",
+  "description": "The renderer-independent genome document that `character.genome_hash` in a sid/0.2 certificate commits to. It lives in `sid` for now (the planned `sid-character-engine` repository does not exist). Only the fields every renderer needs are constrained; every other key or section passes through untouched, so a later schema can add sections without breaking adapters. The genome hash is the SHA-256 of the genome's SID canonical JSON (see spec/genome.md).",
+  "type": "object",
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Genome schema version, for example 'sid-character-genome/0.1-draft'."
+    },
+    "age": {
+      "type": "integer",
+      "minimum": 20,
+      "description": "Apparent age of the character. Age floor is 20: a genome that states a lower age is refused. Absent is allowed."
+    },
+    "manifest_hash": {
+      "$ref": "#/$defs/hex64",
+      "description": "Bare lowercase SHA-256 hex of the character manifest. A Tier B LoRA must match it when present. Same value as `character.manifest_hash` in the certificate."
+    },
+    "face": { "type": "object" },
+    "hair": { "type": "object" },
+    "skin": { "type": "object" },
+    "body": { "type": "object" },
+    "canonical_parameters": { "type": "object" },
+    "geometry": { "type": "object" },
+    "textures": { "type": "object" },
+    "rig": { "type": "object" },
+    "expressions": { "type": "object" },
+    "voice": { "type": "object" },
+    "rendering_adapters": { "type": "object" },
+    "verification_thresholds": { "type": "object" }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

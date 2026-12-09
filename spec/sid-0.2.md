@@ -135,6 +135,8 @@ the genome, voice profile and reference sheets stay with the creator, their hash
 go into the certificate, and the issuer signature (§7) tells a platform the avatar
 really comes from that creator's studio.
 
+The genome document `genome_hash` commits to, and the exact hashing rule, are in `spec/genome.md` (schema: `schema/genome.schema.json`).
+
 ## 5. Bindings section
 
 `bindings` carries **hashed** contact and payment references (handoff §19, §40).

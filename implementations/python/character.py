@@ -91,3 +91,20 @@ def validate_bindings(b):
                 errors.append(f"bindings.{kind}[{i}].provider must be a string")
 
     return errors
+
+
+# ── genome hash ──────────────────────────────────────────────────────────────
+def genome_canonical_json(genome) -> str:
+    """SID canonical JSON of a genome document. Unlike `canonical_json` it keeps
+    every key (a genome has no `hash` field to leave out)."""
+    import json
+    from canonical import _canon_numbers, _prune
+    return json.dumps(_prune(_canon_numbers(genome)), sort_keys=True, separators=(",", ":"))
+
+
+def genome_hash(genome) -> str:
+    """The hash `character.genome_hash` commits to: sha256 of the genome's SID
+    canonical JSON (sorted keys, compact, ensure_ascii escaping including DEL,
+    empty arrays/objects pruned, integral floats as integers), bare lowercase hex."""
+    import hashlib
+    return hashlib.sha256(genome_canonical_json(genome).encode()).hexdigest()
