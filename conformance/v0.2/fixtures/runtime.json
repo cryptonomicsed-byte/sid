@@ -1,0 +1,41 @@
+{
+  "format": "sid-runtime/0.2",
+  "sid": "sid_santinos-agent",
+  "runtime_id": "agent-voice-santinos",
+  "adapter": {
+    "kind": "agent-voice",
+    "version": "0.1.0"
+  },
+  "tenant": "tenant:santinos",
+  "endpoints": [
+    {
+      "type": "nostr",
+      "address": "wss://relay.example",
+      "key": "nostr-main"
+    },
+    {
+      "type": "meshenger-lan",
+      "address": "192.0.2.10:10001",
+      "key": "lan-main"
+    },
+    {
+      "type": "sip",
+      "address": "sip:95001@pbx.example"
+    }
+  ],
+  "capabilities": [
+    "kb.search",
+    "call.transfer"
+  ],
+  "issued_at": "2026-11-13T00:00:00Z",
+  "expires_at": "2026-12-13T00:00:00Z",
+  "issuer": {
+    "id": "issuer:helix-test-root",
+    "kid": "root-1"
+  },
+  "hash": "306119ff1d8ade81b75d82255ca98fdd89db8eea2b02d6fe1aeaeb55b1efcea7",
+  "proof": {
+    "alg": "ed25519",
+    "signature": "8c198b6d8b088cf3e99532032e6f17bb8ae9774740f63cf8e4fb1ae59e1d9ac59caa12d52244081d1a08d546245c63e6de3eb4ab9933165636c749f781c1730a"
+  }
+}
