@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cryptonomicsed-byte/sid/schema/helix-qr-1.schema.json",
+  "title": "helix-qr/1 reference and helix-qr-resolution/1 resolution",
+  "description": "Shape only. A QR code carries a signed reference (a pointer), never a key, an address or a secret. Schema validity does not prove the hash, the issuer signature, the domain binding, lifetimes (reference <= 400 days, resolution fresh <= 24 hours) or freshness: run verifyReference / checkResolutionEnvelope / verifyResolution (qr.ts, qr.py) as well. See spec/helix-qr-1.md.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/reference"
+    },
+    {
+      "$ref": "#/$defs/resolution"
+    }
+  ],
+  "$defs": {
+    "issuer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kid"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kid": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alg",
+        "signature"
+      ],
+      "properties": {
+        "alg": {
+          "enum": [
+            "ed25519",
+            "bip340"
+          ]
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      },
+      "description": "Issuer signature over '<format>\\nissue\\n<hash>', as in sid/0.2."
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "hash",
+        "format"
+      ],
+      "description": "Link to a card-protocol business card. The id must carry card-protocol's dna_ prefix; format names the card format version the issuer saw.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^dna_[a-z0-9][a-z0-9_.-]*$"
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "format": {
+          "enum": [
+            "business-card/0.1",
+            "business-card/0.2"
+          ]
+        }
+      }
+    },
+    "utcTime": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "hex64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "origin": {
+      "type": "string",
+      "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$",
+      "description": "https origin of the resolver: a public DNS name, no path. Verifiers also reject IP addresses and private suffixes (.local, .internal, ...)."
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "kind",
+        "sid",
+        "resolver",
+        "issued_at",
+        "expires_at",
+        "nonce",
+        "issuer",
+        "hash",
+        "proof"
+      ],
+      "properties": {
+        "format": {
+          "const": "helix-qr/1"
+        },
+        "kind": {
+          "enum": [
+            "agent",
+            "business"
+          ]
+        },
+        "sid": {
+          "type": "string",
+          "pattern": "^sid_[a-z0-9][a-z0-9-]*$"
+        },
+        "card": {
+          "$ref": "#/$defs/card"
+        },
+        "resolver": {
+          "$ref": "#/$defs/origin"
+        },
+        "domain": {
+          "type": "string",
+          "description": "Public DNS name of the business, when kind is business."
+        },
+        "issued_at": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$",
+          "description": "16 random bytes, base64url"
+        },
+        "issuer": {
+          "$ref": "#/$defs/issuer"
+        },
+        "hash": {
+          "$ref": "#/$defs/hex64"
+        },
+        "proof": {
+          "$ref": "#/$defs/proof"
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "business"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "card"
+        ]
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "reference_hash",
+        "resolver",
+        "status",
+        "issued_at",
+        "fresh_until",
+        "issuer",
+        "hash",
+        "proof"
+      ],
+      "properties": {
+        "format": {
+          "const": "helix-qr-resolution/1"
+        },
+        "reference_hash": {
+          "$ref": "#/$defs/hex64"
+        },
+        "resolver": {
+          "$ref": "#/$defs/origin"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "suspended",
+            "revoked",
+            "superseded"
+          ]
+        },
+        "superseded_by": {
+          "$ref": "#/$defs/hex64"
+        },
+        "issued_at": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "fresh_until": {
+          "$ref": "#/$defs/utcTime"
+        },
+        "certificate": {
+          "type": "object",
+          "description": "A sid/0.2 certificate (schema/sid.schema.json)."
+        },
+        "runtime": {
+          "type": "object",
+          "description": "A sid-runtime/0.2 statement (schema/sid-runtime-0.2.schema.json)."
+        },
+        "card": {
+          "type": "object",
+          "description": "The current business card link {id, hash, format}."
+        },
+        "issuer": {
+          "$ref": "#/$defs/issuer"
+        },
+        "hash": {
+          "$ref": "#/$defs/hex64"
+        },
+        "proof": {
+          "$ref": "#/$defs/proof"
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "active"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "certificate",
+          "runtime"
+        ]
+      }
+    }
+  }
+}
