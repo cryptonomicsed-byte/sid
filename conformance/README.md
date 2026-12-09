@@ -20,12 +20,21 @@ nothing about the hash or the chain.
 | 13 | each binding reference has non-empty `kind` and 64-hex `hash`; no secrets at any depth in `character`/`bindings` | both |
 | 14 | `profiles` known and versioned; profile-specific fields need their declared profile; core-only passes | both |
 | 15 | TypeScript and Python give the same verdict for every vector | both |
+| 16 | 0.2 required fields (`updated`, `identity.name`, `lifecycle`), strict UTC timestamps; Odù fields all-or-nothing | both |
+| 17 | every `keys` entry's proof of possession verifies; nostr→bip340, meshenger→ed25519 | both |
+| 18 | `issuer` and `proof` come as a pair; issuer signature checked against reader-supplied anchors | `trust.verify()` (TS and Python) |
+| 19 | 0.2 chain rules with the previous version (same id/born_at/issuer, history extends, nothing after retired, no 0.2→0.1) | both |
+| 20 | `sid-runtime/0.2` statements: issuer, typed endpoints → `keys`, capabilities ⊆ permissions, expiry, `tenant` type | `trust.verifyRuntime()` / `trust.verify_runtime()` |
+| 21 | `helix-qr/1` references and resolutions (card link `{dna_ id, hash, business-card format}`) | `qr.ts` / `qr.py` |
 
 Every rule is **data-only** — no Odù corpus, no network, no clock — so any
 implementation can enforce all of them against a certificate it received from
 someone else.
 
-`sid/0.1` documents are checked by rules 1–10 only; the 0.2 sections are absent.
+`sid/0.1` documents are checked by rules 1–10 only — exactly as before 0.2, even if a
+0.1 document happens to carry a field with a 0.2 name. Rules 11–21 apply to `sid/0.2`.
+Rules 2 and 3 for 0.2 leave `proof` out of `hash`, and add `character`, `bindings` and
+`keys` to the acting keys.
 
 ## Verification parity — `conformance/vectors.json`
 
@@ -46,6 +55,38 @@ pending proof, one with the wrong clock, a correctly anchored one, a v1 carrying
 a chain, a secret in `genesis`, a non-integer calendar coordinate, a zero
 version, a core-only 0.2 certificate, a declared-eco 0.2 certificate, an
 undeclared profile field, and a tampered character genome.
+
+## Trust layer — `conformance/v0.2/`
+
+```sh
+python3 conformance/run_vectors_02.py     # Python
+cd implementations/typescript && npm test # TypeScript (trust.test.ts)
+```
+
+`vectors.json` holds self-contained cases (document, options, expected verdict):
+issuer anchors, forgery, key rotation / revocation / compromise, key proofs, status,
+chain, upgrade from 0.1, `requireAnchor`, unsigned main-0.2 documents, and runtime
+statements. Expected values: `ok`, `trusted`, and when present an `error` /
+`untrusted` substring, `chain` and `anchored`.
+
+`trust.json` are the trust anchors the vectors use. `test-keys.json` are **PUBLIC TEST
+KEYS**, derived from public labels — anyone can sign with them; never trust them.
+`fixtures/` are the signed documents. Everything is produced by `generate.py`; signatures
+are deterministic, so regenerating writes the same bytes (CI checks this).
+
+## QR — `conformance/qr/`
+
+```sh
+python3 conformance/run_vectors_qr.py
+```
+
+`helix-qr/1` reference, resolution-envelope and resolution vectors, made by
+`generate.py` with the same public test keys. See `qr/README.md`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs `npm test`, all three Python runners, and then
+regenerates every vector file and fails if `git diff` shows any change.
 
 ## Schema nullability
 
@@ -105,9 +146,12 @@ python3 conformance/birth-event-check.py /tmp/ev.json
 
 ## What is deliberately not covered
 
-- **Signature authority.** SID does not sign certificates. The gatekeeper (Èṣù / GIX, Rust)
-  does. A certificate's authenticity is its anchor + its chain, not a signature this spec
-  invents.
+- **Signing.** `sid/0.2` defines the issuer signature and how to verify it, but this repository
+  only signs test fixtures (with public test keys). Real issuers — the gatekeeper (Èṣù / GIX,
+  Rust) — sign in their own keystore. A `sid/0.1` certificate's authenticity is still its
+  anchor + its chain.
+- **Where trust anchors come from.** The verifier is handed them; how a reader obtains and
+  updates its anchors (and the current head of a chain) is outside the format.
 - **Anchor verification.** `time.ots_proof` names a proof; validating it is the anchor
   tool's job (OpenTimestamps → Bitcoin), not the format's.
 - **Relay behaviour.** That kind 30401 replaces per `d` tag is NIP-01 semantics, not
