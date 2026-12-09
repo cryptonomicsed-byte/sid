@@ -31,7 +31,8 @@ Design note: `docs/v2-design.md`.
   `issuer` tag for 0.2.
 - Package `exports` for `canonical`, `sid`, `character`, `profiles`, `keys`, `sigs`,
   `trust`, `qr` (root entry unchanged; `./dist/*` kept for deep imports).
-- CI workflow: `npm test`, all Python runners, regenerate-and-diff.
+- CI workflow (`ci/github-actions-ci.yml`, to be moved to `.github/workflows/`):
+  `npm test`, all Python runners, regenerate-and-diff.
 - `docs/v2-design.md`, this changelog.
 
 ### Changed

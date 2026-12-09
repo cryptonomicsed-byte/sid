@@ -147,7 +147,7 @@ also carries `issuer` and `proof` and an `issuer` tag (`spec/sid-0.2.md` §15).
 | `conformance/vectors.json` + `run_vectors.py` | Structural vectors, both formats (the 12 original 0.1 vectors are the regression gate) |
 | `conformance/v0.2/` + `run_vectors_02.py` | Trust-layer vectors, signed fixtures, `trust.json`, `test-keys.json` (PUBLIC TEST KEYS), `generate.py` |
 | `conformance/qr/` + `run_vectors_qr.py` | `helix-qr/1` vectors and `generate.py` |
-| `.github/workflows/ci.yml` | CI: `npm test`, every Python runner, and a check that regenerated vectors do not differ |
+| `ci/github-actions-ci.yml` | CI workflow, ready to install (move to `.github/workflows/ci.yml`): `npm test`, every Python runner, and a check that regenerated vectors do not differ |
 
 ## Code
 

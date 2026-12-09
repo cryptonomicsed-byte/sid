@@ -85,8 +85,9 @@ python3 conformance/run_vectors_qr.py
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs `npm test`, all three Python runners, and then
-regenerates every vector file and fails if `git diff` shows any change.
+`ci/github-actions-ci.yml` runs `npm test`, all three Python runners, and then
+regenerates every vector file and fails if `git diff` shows any change. It is
+inactive until moved to `.github/workflows/ci.yml` (see the comment at its top).
 
 ## Schema nullability
 
