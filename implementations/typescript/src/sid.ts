@@ -8,9 +8,15 @@
  * stays there.
  *
  * `sid/0.2` adds the universal core/profile separation (`profiles`), the
- * character section and the contact/payment `bindings`. Both formats are still
- * verified by this module: a `sid/0.1` document must keep its byte-identical
- * verdict.
+ * character section, the contact/payment `bindings`, typed public `keys` with
+ * proofs of possession, and an optional issuer signature (`issuer` + `proof`).
+ * Both formats are verified by this module. A `sid/0.1` document is checked by
+ * exactly the sid/0.1 rules: every 0.2 rule below is gated on
+ * `format === "sid/0.2"`.
+ *
+ * This module answers "is the document well formed and consistent?" (`ok`).
+ * Whether it is TRUSTED (issuer signature against reader-supplied trust
+ * anchors, status, head) is answered by trust.ts.
  *
  * Everything here is deterministic and offline. Signing a Nostr event is NOT done
  * here: an unsigned event template is returned so the key-holding gatekeeper (not
@@ -20,6 +26,8 @@ import { createHash } from "crypto";
 import { canonicalJson, canonicalHash } from "./canonical";
 import { validateCharacter, validateBindings } from "./character";
 import { validateProfiles, declaredProfiles } from "./profiles";
+import { validateKeys } from "./keys";
+import * as sigs from "./sigs";
 
 export const FORMAT_0_1 = "sid/0.1";
 export const FORMAT_0_2 = "sid/0.2";
@@ -28,13 +36,18 @@ export const LATEST_FORMAT = FORMAT_0_2;
 /** Legacy alias: the format `sid/0.1` shipped with. New documents should use
  *  `LATEST_FORMAT`. */
 export const FORMAT = FORMAT_0_1;
+/** What a document WITHOUT `format` is taken to be by the emitter and the
+ *  birth event: the pre-0.2 shape. (The verifier still rejects it.) */
+export const DEFAULT_FORMAT = FORMAT_0_1;
 export const BIRTH_EVENT_KIND = 30401;
 
 /** The keys an agent may ACT on. Genesis, time, provenance, changelog and
- *  appendix are attestation/history, so a re-anchor never forces a reload.
- *  `sid/0.2` (DECISIONS-2026-12-07 §1): `character` and `bindings` join the
- *  acting keys — a genome swap or a payment-binding change is an acting change.
- *  Absent keys are skipped, so every v0.1 acting_hash is unchanged. */
+ *  appendix are attestation/history, so a re-anchor never forces a reload. */
+export const ACTING_KEYS_0_1 = ["identity", "capabilities", "memory", "lifecycle", "status"] as const;
+/** `sid/0.2` (DECISIONS-2026-12-07 §1): `character`, `bindings` and `keys`
+ *  join the acting keys — a genome swap, a payment-binding change or a new
+ *  signing key is an acting change. Absent keys are skipped. Only used when
+ *  `format` is `sid/0.2`, so every 0.1 acting_hash is exactly as before. */
 export const ACTING_KEYS = [
   "identity",
   "capabilities",
@@ -43,23 +56,48 @@ export const ACTING_KEYS = [
   "status",
   "character",
   "bindings",
+  "keys",
 ] as const;
+export const ACTING_KEYS_0_2 = ACTING_KEYS;
+
+/** The acting keys for a document's format. */
+export function actingKeysFor(format: any): readonly string[] {
+  return format === FORMAT_0_2 ? ACTING_KEYS_0_2 : ACTING_KEYS_0_1;
+}
 
 export const STATUSES = ["cast", "live", "suspended", "retired"] as const;
 
 const HEX64 = /^[0-9a-f]{64}$/;
-const ID_RE = /^sid_[a-z0-9][a-z0-9-]*$/;
+const HEX128 = /^[0-9a-f]{128}$/;
+export const ID_RE = /^sid_[a-z0-9][a-z0-9-]*$/;
+/** sid/0.2 timestamps: RFC 3339, UTC, whole seconds. String order = time order. */
+export const TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+/** Key names that must never appear anywhere in a sid/0.2 document. */
+export const SECRET_KEYS = ["seed", "mnemonic", "private_key", "nsec", "secret", "secret_key"];
+const isObj = (v: any): boolean => v !== null && typeof v === "object" && !Array.isArray(v);
+const isTime = (v: any): boolean => typeof v === "string" && TIME_RE.test(v);
 
 /** SHA-256 hex over the acting keys only. */
 export function actingHash(cert: any): string {
   const body: any = {};
-  for (const k of ACTING_KEYS) if (cert[k] !== undefined) body[k] = cert[k];
+  for (const k of actingKeysFor(cert.format)) if (cert[k] !== undefined) body[k] = cert[k];
   return createHash("sha256").update(canonicalJson(body), "utf8").digest("hex");
 }
 
-/** SHA-256 hex over the full canonical body (minus `hash` and `_`-prefixed keys). */
+/** SHA-256 hex over the full canonical body (minus `hash` and `_`-prefixed keys).
+ *  For `sid/0.2` the issuer's `proof` is also left out: it is a signature
+ *  over this hash, so it cannot be inside it. */
 export function sidHash(cert: any): string {
+  if (cert && cert.format === FORMAT_0_2 && cert.proof !== undefined) {
+    const { proof, ...rest } = cert;
+    return canonicalHash(rest);
+  }
   return canonicalHash(cert);
+}
+
+/** The message an issuer signs: `<format>\nissue\n<hash>`. */
+export function issueMessage(format: string, docHash: string): string {
+  return `${format}\nissue\n${docHash}`;
 }
 
 /** Stamp hash + acting_hash onto a copy. Call this, then emit.
@@ -98,6 +136,12 @@ export function verifySid(cert: any, previous?: any): { ok: boolean; errors: str
     add("identity is required");
   } else {
     if (i.type !== "agent") add('identity.type must be "agent"');
+    // sid/0.1: the Odù fields are required. sid/0.2: optional (the core must
+    // work without any ecosystem), but all-or-nothing and still consistent.
+    const oduPresent = ["odu_primary", "odu_secondary", "odu_link"].some(
+      (k) => i[k] !== undefined && i[k] !== null,
+    );
+    if (cert.format !== FORMAT_0_2 || oduPresent) {
     if (!Number.isInteger(i.odu_primary) || i.odu_primary < 0 || i.odu_primary > 255)
       add("identity.odu_primary must be 0-255");
     if (!Number.isInteger(i.odu_secondary) || i.odu_secondary < 0 || i.odu_secondary > 255)
@@ -106,6 +150,7 @@ export function verifySid(cert: any, previous?: any): { ok: boolean; errors: str
       const expected = (i.odu_primary << 8) | i.odu_secondary;
       if (i.odu_link !== expected)
         add(`identity.odu_link ${i.odu_link} != (odu_primary<<8|odu_secondary) ${expected}`);
+    }
     }
     // Digital Calabash: the reading is derived from the address, so it must
     // agree with it. Data-only — no Odù corpus needed to check this.
@@ -132,9 +177,14 @@ export function verifySid(cert: any, previous?: any): { ok: boolean; errors: str
     }
   }
 
-  if (cert.character !== undefined) for (const e of validateCharacter(cert.character)) add(e);
-  if (cert.bindings !== undefined) for (const e of validateBindings(cert.bindings)) add(e);
-  for (const e of validateProfiles(cert)) add(e);
+  if (cert.format === FORMAT_0_2) {
+    if (cert.character !== undefined) for (const e of validateCharacter(cert.character)) add(e);
+    if (cert.bindings !== undefined) for (const e of validateBindings(cert.bindings)) add(e);
+    for (const e of validateProfiles(cert)) add(e);
+    for (const e of verify02(cert, previous)) add(e);
+  } else if (previous && previous.format === FORMAT_0_2) {
+    add("a sid/0.1 version cannot follow a sid/0.2 version");
+  }
 
   if (!HEX64.test(String(cert.hash || ""))) add("hash must be 64-hex");
   else if (sidHash(cert) !== cert.hash) add("hash does not match the canonical body");
@@ -186,11 +236,92 @@ export function verifySid(cert: any, previous?: any): { ok: boolean; errors: str
     if (cert.identity && cert.identity[forbidden] !== undefined) add(`identity must not carry ${forbidden}`);
   }
   // `sid/0.2`: no key material anywhere in character or bindings either.
-  for (const section of ["character", "bindings"]) {
-    for (const leaf of forbiddenLeaves(cert[section])) add(`${section} must not carry ${leaf}`);
+  if (cert.format === FORMAT_0_2) {
+    for (const section of ["character", "bindings"]) {
+      for (const leaf of forbiddenLeaves(cert[section])) add(`${section} must not carry ${leaf}`);
+    }
   }
 
   return { ok: errors.length === 0, errors };
+}
+
+/** Every key path in `node` whose name is a secret. */
+export function findSecrets(node: any, path = ""): string[] {
+  const found: string[] = [];
+  if (Array.isArray(node)) {
+    node.forEach((v, i) => found.push(...findSecrets(v, `${path}[${i}]`)));
+  } else if (isObj(node)) {
+    for (const k of Object.keys(node)) {
+      const here = path ? `${path}.${k}` : k;
+      if (SECRET_KEYS.includes(k)) found.push(here);
+      found.push(...findSecrets(node[k], here));
+    }
+  }
+  return found;
+}
+
+/** The structural rules sid/0.2 adds. Signature TRUST is not decided here
+ *  (see trust.ts); only the shape of `issuer`/`proof` is. */
+function verify02(cert: any, previous: any): string[] {
+  const errors: string[] = [];
+  const add = (e: string) => errors.push(e);
+  const i = cert.identity;
+  if (isObj(i)) {
+    if (typeof i.name !== "string" || !i.name) add("identity.name is required");
+    if (i.parent !== undefined && i.parent !== null && (typeof i.parent !== "string" || !ID_RE.test(i.parent)))
+      add("identity.parent must be a sid id or null");
+  }
+  if (!isTime(cert.born_at)) add("born_at must be RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ)");
+  if (!isTime(cert.updated)) add("updated must be RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ)");
+  else if (isTime(cert.born_at) && cert.updated < cert.born_at) add("updated must not be before born_at");
+
+  const life = cert.lifecycle;
+  if (!isObj(life)) {
+    add("lifecycle is required");
+  } else {
+    if (life.state === undefined) add("lifecycle.state is required");
+    const h = life.history === undefined ? [] : life.history;
+    if (!Array.isArray(h) || h.some((e: any) => !isObj(e) || !(STATUSES as readonly string[]).includes(e.state) || !isTime(e.at)))
+      add("lifecycle.history must be an array of {state, at}");
+  }
+
+  // issuer + proof: both or neither. An unsigned 0.2 document can be ok, never trusted.
+  const hasIssuer = cert.issuer !== undefined;
+  const hasProof = cert.proof !== undefined;
+  if (hasIssuer || hasProof) {
+    const iss = cert.issuer;
+    if (!isObj(iss) || typeof iss.id !== "string" || !iss.id || typeof iss.kid !== "string" || !iss.kid)
+      add("issuer must be {id, kid}");
+    const pr = cert.proof;
+    if (!isObj(pr) || !(sigs.ALGS as readonly string[]).includes(pr.alg) || typeof pr.signature !== "string" || !HEX128.test(pr.signature))
+      add("proof must be {alg, signature} with a supported alg and a 128-hex signature");
+    // identity.issuer (a 0.1-era free-text label) may not contradict the signer.
+    if (isObj(iss) && isObj(i) && typeof i.issuer === "string" && i.issuer && i.issuer !== iss.id)
+      add("identity.issuer must equal issuer.id when both are present");
+  }
+
+  if (cert.keys !== undefined) for (const e of validateKeys(cert.id, cert.keys)) add(e);
+
+  const body: any = {};
+  for (const k of Object.keys(cert)) if (k !== "hash" && k !== "proof" && k.charAt(0) !== "_") body[k] = cert[k];
+  for (const path of findSecrets(body)) add(`${path} must not be present: a SID carries no secrets`);
+
+  if (isObj(previous)) {
+    if (previous.id !== cert.id) add("id differs from the previous version");
+    if (previous.born_at !== cert.born_at) add("born_at differs from the previous version");
+    if (previous.status === "retired") add("the previous version is retired; nothing may follow it");
+    if (isObj(previous.issuer)) {
+      if (!isObj(cert.issuer)) add("a signed chain cannot drop its issuer");
+      else if (cert.issuer.id !== previous.issuer.id) add("issuer.id differs from the previous version");
+    }
+    if (isTime(previous.updated) && isTime(cert.updated) && cert.updated < previous.updated)
+      add("updated is before the previous version's");
+    const ph = isObj(previous.lifecycle) && Array.isArray(previous.lifecycle.history) ? previous.lifecycle.history : [];
+    const ch = isObj(life) && Array.isArray(life.history) ? life.history : [];
+    if (ph.length > ch.length || ph.some((e: any, k: number) => canonicalJson(e) !== canonicalJson(ch[k])))
+      add("lifecycle.history does not extend the previous version's history");
+  }
+  return errors;
 }
 
 const FORBIDDEN_SECRETS = ["seed", "mnemonic", "private_key", "nsec", "secret"];
@@ -210,10 +341,12 @@ function forbiddenLeaves(v: any, seen: string[] = []): string[] {
 
 const SECTION_TITLES: [string, string][] = [
   ["identity", "Identity"],
+  ["issuer", "Issuer"],
   ["character", "Character"],
   ["genesis", "Genesis"],
   ["time", "Time"],
   ["capabilities", "Capabilities"],
+  ["keys", "Keys"],
   ["bindings", "Bindings"],
   ["memory", "Memory"],
   ["provenance", "Provenance"],
@@ -228,7 +361,7 @@ const SECTION_TITLES: [string, string][] = [
 export function emitSidMd(cert: any, changelog: string[] = cert.changelog || []): string {
   const h = sidHash(cert);
   const ah = actingHash(cert);
-  const fmt = cert.format || LATEST_FORMAT;
+  const fmt = cert.format || DEFAULT_FORMAT;
   const fm: string[] = ["---", `format: ${fmt}`, `id: ${cert.id}`, `version: ${cert.version}`];
   if (cert.version === 1) {
     fm.push("previous_version: null", "previous_hash: none");
@@ -250,6 +383,9 @@ export function emitSidMd(cert: any, changelog: string[] = cert.changelog || [])
   if (changelog.length) out.push("## Changelog", "", ...changelog.map((l) => `- ${l}`), "");
   if (cert.appendix !== undefined)
     out.push("## Appendix", "", `<!-- sid:appendix@1 ${JSON.stringify(cert.appendix)} -->`, "");
+  // sid/0.2: the issuer's signature over `hash` comes last, after everything it covers.
+  if (cert.proof !== undefined)
+    out.push("## Proof", "", `<!-- sid:proof@1 ${JSON.stringify(cert.proof)} -->`, "", `- ${cert.proof && cert.proof.alg} signature over \`${fmt}\\nissue\\n<hash>\``, "");
   return out.join("\n");
 }
 
@@ -279,6 +415,12 @@ function summary(key: string, v: any): string {
         `- manifest: ${v.manifest_hash ? String(v.manifest_hash).slice(0, 12) + "…" : "—"}`,
         `- renderers: ${Object.keys(v.renderer_bindings || {}).join(", ") || "—"}`,
       ].join("\n");
+    case "issuer":
+      return `- ${v.id} · key ${v.kid}`;
+    case "keys":
+      return (Array.isArray(v) ? v : [])
+        .map((k: any) => `- ${k.id}: ${k.type} · ${k.alg} · ${String(k.public_key).slice(0, 12)}…`)
+        .join("\n") || "- —";
     case "bindings":
       return [
         `- contact refs: ${(v.contact || []).length}`,
@@ -339,7 +481,7 @@ export function birthEvent(
   cert: any,
   opts: { relays?: string[]; includeMemoryLocator?: boolean } = {}
 ): { kind: number; content: string; tags: string[][] } {
-  const fmt = cert.format || LATEST_FORMAT;
+  const fmt = cert.format || DEFAULT_FORMAT;
   const content: any = {
     format: fmt,
     id: cert.id,
@@ -348,7 +490,7 @@ export function birthEvent(
     acting_hash: cert.acting_hash,
     status: cert.status,
     born_at: cert.born_at,
-    odu_link: cert.identity ? cert.identity.odu_link : null,
+    odu_link: cert.identity && cert.identity.odu_link !== undefined ? cert.identity.odu_link : null,
     npub: (cert.identity && cert.identity.npub) || null,
     principal: (cert.identity && cert.identity.principal) || null,
     parent: (cert.identity && cert.identity.parent) || null,
@@ -356,8 +498,14 @@ export function birthEvent(
     birth_block_hash: (cert.time && cert.time.birth_block_hash) || null,
   };
   if (opts.includeMemoryLocator) content.memory_locator = (cert.memory && cert.memory.locator) || null;
-  const declared = declaredProfiles(cert);
-  if (declared.length) content.profiles = declared;
+  if (fmt === FORMAT_0_2) {
+    const declared = declaredProfiles(cert);
+    if (declared.length) content.profiles = declared;
+    // A reader holding trust anchors can check the issuer signature from the
+    // event alone: proof signs `<format>\nissue\n<hash>`.
+    if (cert.issuer !== undefined) content.issuer = cert.issuer;
+    if (cert.proof !== undefined) content.proof = cert.proof;
+  }
 
   const tags: string[][] = [
     ["d", cert.id],
@@ -367,6 +515,7 @@ export function birthEvent(
     ["status", cert.status],
     ["alt", `SID birth certificate: ${(cert.identity && cert.identity.name) || cert.id} v${cert.version}`],
   ];
+  if (fmt === FORMAT_0_2 && cert.issuer && typeof cert.issuer.id === "string") tags.push(["issuer", cert.issuer.id]);
   if (opts.relays && opts.relays.length) tags.push(["relays", opts.relays.join(",")]);
   return { kind: BIRTH_EVENT_KIND, content: JSON.stringify(content), tags };
 }
