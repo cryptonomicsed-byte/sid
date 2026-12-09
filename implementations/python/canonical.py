@@ -52,23 +52,28 @@ def canonical_hash(cert: dict) -> str:
 
 #: SID acting keys — the fields an agent acts on. Genesis, time, provenance,
 #: changelog and appendix are attestation/history, never acting state.
-#: `sid/0.2` (DECISIONS-2026-12-07 §1) adds `character` and `bindings`: a genome
-#: swap or a payment-binding change is an acting change. Absent keys are skipped,
-#: so every v0.1 acting_hash is unchanged.
-#: MUST match ACTING_KEYS in implementations/typescript/src/sid.ts exactly.
-ACTING_KEYS = (
+ACTING_KEYS_0_1 = (
     "identity",
     "capabilities",
     "memory",
     "lifecycle",
     "status",
-    "character",
-    "bindings",
 )
+#: `sid/0.2` (DECISIONS-2026-12-07 §1) adds `character`, `bindings` and `keys`:
+#: a genome swap, a payment-binding change or a new signing key is an acting
+#: change. Absent keys are skipped. Only used when `format` is `sid/0.2`, so
+#: every 0.1 acting_hash is exactly as before.
+#: MUST match ACTING_KEYS in implementations/typescript/src/sid.ts exactly.
+ACTING_KEYS_0_2 = ACTING_KEYS_0_1 + ("character", "bindings", "keys")
+ACTING_KEYS = ACTING_KEYS_0_2
+
+
+def acting_keys_for(fmt) -> tuple:
+    return ACTING_KEYS_0_2 if fmt == "sid/0.2" else ACTING_KEYS_0_1
 
 
 def acting_fields(cert: dict) -> dict:
-    return {k: cert[k] for k in ACTING_KEYS if k in cert}
+    return {k: cert[k] for k in acting_keys_for(cert.get("format")) if k in cert}
 
 
 def acting_hash(cert: dict) -> str:

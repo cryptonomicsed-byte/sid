@@ -30,10 +30,13 @@ test("format and acting-key contract are what the spec says", () => {
   assert.equal(s.LATEST_FORMAT, "sid/0.2");
   assert.deepEqual([...s.FORMATS], ["sid/0.1", "sid/0.2"]);
   assert.equal(s.BIRTH_EVENT_KIND, 30401);
+  assert.equal(s.DEFAULT_FORMAT, "sid/0.1");
   assert.deepEqual(
     [...s.ACTING_KEYS],
-    ["identity", "capabilities", "memory", "lifecycle", "status", "character", "bindings"],
+    ["identity", "capabilities", "memory", "lifecycle", "status", "character", "bindings", "keys"],
   );
+  assert.deepEqual([...s.actingKeysFor("sid/0.1")], ["identity", "capabilities", "memory", "lifecycle", "status"]);
+  assert.deepEqual([...s.actingKeysFor("sid/0.2")], [...s.ACTING_KEYS]);
 });
 
 test("minimal fixture: schema-valid and verifySid ok", () => {
@@ -314,4 +317,97 @@ test("0.2 birth event carries the new format and the declared profiles", () => {
   const content = JSON.parse(ev.content);
   assert.deepEqual(content.profiles, ["eco"]);
   assert.equal(content.character, undefined, "the announcement does not carry the genome");
+});
+
+// ── unified sid/0.2 core rules (docs/v2-design.md) ──────────────────────────
+
+test("a document without format is emitted and announced as sid/0.1", () => {
+  const c = clone(minimal);
+  delete c.format;
+  assert.match(s.emitSidMd(c), /^---\nformat: sid\/0\.1\n/);
+  assert.equal(JSON.parse(s.birthEvent(c).content).format, "sid/0.1");
+  assert.equal(s.verifySid(c).ok, false, "the verifier still rejects a missing format");
+});
+
+test("sid/0.1 documents are checked by the 0.1 rules only", () => {
+  // A 0.1 document carrying a 0.2-only section keeps its pre-V2 verdict and acting_hash.
+  const c = clone(minimal);
+  delete c.hash;
+  delete c.acting_hash;
+  c.profiles = { nope: {} };
+  c.keys = "not checked in 0.1";
+  const f = s.finalizeSid(c);
+  assert.equal(f.acting_hash, minimal.acting_hash);
+  assert.equal(s.verifySid(f).ok, true, fmt(s.verifySid(f).errors));
+});
+
+test("sid/0.2: Odu fields optional but all-or-nothing", () => {
+  const c = clone(core02);
+  delete c.hash;
+  delete c.acting_hash;
+  for (const k of ["odu_primary", "odu_secondary", "odu_link", "calabash"]) delete c.identity[k];
+  const ok = s.finalizeSid(c);
+  assert.equal(s.verifySid(ok).ok, true, fmt(s.verifySid(ok).errors));
+  const half = clone(c);
+  half.identity.odu_primary = 3;
+  const r = s.verifySid(s.finalizeSid(half));
+  assert.equal(r.ok, false);
+  assert.match(fmt(r.errors), /odu_secondary must be 0-255/);
+});
+
+test("sid/0.2: hash leaves out proof; issuer and proof come as a pair", () => {
+  const c = clone(core02);
+  const withProof = { ...c, proof: { alg: "ed25519", signature: "a".repeat(128) } };
+  assert.equal(s.sidHash(withProof), c.hash);
+  const r = s.verifySid(withProof);
+  assert.match(fmt(r.errors), /issuer must be \{id, kid\}/);
+  // a 0.1 document's hash still covers every field
+  assert.notEqual(s.sidHash({ ...minimal, proof: { x: 1 } }), minimal.hash);
+});
+
+test("sid/0.2: no secret-named key anywhere in the document", () => {
+  const c = clone(core02);
+  delete c.hash;
+  delete c.acting_hash;
+  c.appendix = { notes: { secret_key: "00" } };
+  const r = s.verifySid(s.finalizeSid(c));
+  assert.match(fmt(r.errors), /appendix\.notes\.secret_key must not be present/);
+});
+
+test("sid/0.2: SID.md carries Issuer, Keys and Proof and round-trips", () => {
+  const c = clone(core02);
+  c.issuer = { id: "issuer:test", kid: "k-1" };
+  c.keys = [];
+  c.proof = { alg: "ed25519", signature: "b".repeat(128) };
+  const md = s.emitSidMd(c);
+  assert.match(md, /## Issuer/);
+  assert.match(md, /## Keys/);
+  assert.match(md, /## Proof[\s\S]*$/);
+  const back = s.parseSidMd(md);
+  assert.deepEqual(back.issuer, c.issuer);
+  assert.deepEqual(back.proof, c.proof);
+});
+
+test("sid/0.2 birth event carries issuer and proof; 0.1 does not", () => {
+  const c = clone(core02);
+  c.issuer = { id: "issuer:test", kid: "k-1" };
+  c.proof = { alg: "ed25519", signature: "b".repeat(128) };
+  const ev = s.birthEvent(c);
+  const content = JSON.parse(ev.content);
+  assert.deepEqual(content.issuer, c.issuer);
+  assert.deepEqual(content.proof, c.proof);
+  assert.ok(ev.tags.some((t: string[]) => t[0] === "issuer" && t[1] === "issuer:test"));
+  const legacy = JSON.parse(s.birthEvent({ ...clone(minimal), issuer: c.issuer }).content);
+  assert.equal(legacy.issuer, undefined);
+});
+
+test("a sid/0.1 version cannot follow a sid/0.2 version", () => {
+  const v2 = clone(minimal);
+  delete v2.hash;
+  delete v2.acting_hash;
+  v2.version = 2;
+  v2.previous_version = 1;
+  v2.previous_hash = core02.hash;
+  const r = s.verifySid(s.finalizeSid(v2), core02);
+  assert.match(fmt(r.errors), /cannot follow a sid\/0\.2 version/);
 });

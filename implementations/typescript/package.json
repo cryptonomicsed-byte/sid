@@ -1,10 +1,50 @@
 {
   "name": "@sid-protocol/core",
   "version": "0.2.0",
-  "description": "SID — Sovereign ID / Super Intelligence Document (sid/0.1 and sid/0.2): canonicalization, hash chain, SID.md emitter/parser/verifier, character/profiles rules, kind-30401 birth event",
+  "description": "SID — Sovereign ID / Super Intelligence Document (sid/0.1 and sid/0.2): canonicalization, hash chain, SID.md emitter/parser/verifier, character/profiles rules, typed keys, issuer signatures and trust anchors, sid-runtime/0.2 statements, helix-qr/1, kind-30401 birth event",
   "license": "MIT",
   "main": "dist/canonical.js",
   "types": "dist/canonical.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/canonical.d.ts",
+      "default": "./dist/canonical.js"
+    },
+    "./canonical": {
+      "types": "./dist/canonical.d.ts",
+      "default": "./dist/canonical.js"
+    },
+    "./sid": {
+      "types": "./dist/sid.d.ts",
+      "default": "./dist/sid.js"
+    },
+    "./character": {
+      "types": "./dist/character.d.ts",
+      "default": "./dist/character.js"
+    },
+    "./profiles": {
+      "types": "./dist/profiles.d.ts",
+      "default": "./dist/profiles.js"
+    },
+    "./keys": {
+      "types": "./dist/keys.d.ts",
+      "default": "./dist/keys.js"
+    },
+    "./sigs": {
+      "types": "./dist/sigs.d.ts",
+      "default": "./dist/sigs.js"
+    },
+    "./trust": {
+      "types": "./dist/trust.d.ts",
+      "default": "./dist/trust.js"
+    },
+    "./qr": {
+      "types": "./dist/qr.d.ts",
+      "default": "./dist/qr.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
   "type": "commonjs",
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -16,5 +56,8 @@
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.9.7"
   }
 }

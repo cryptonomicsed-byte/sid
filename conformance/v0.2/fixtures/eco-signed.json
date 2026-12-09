@@ -1,0 +1,100 @@
+{
+  "format": "sid/0.2",
+  "id": "sid_ogun-eco-1",
+  "version": 1,
+  "previous_version": null,
+  "previous_hash": "none",
+  "status": "live",
+  "born_at": "2026-12-07T09:15:00Z",
+  "updated": "2026-12-07T09:30:00Z",
+  "identity": {
+    "name": "ogun-eco-1",
+    "type": "agent",
+    "odu_link": 5140,
+    "odu_primary": 20,
+    "odu_secondary": 20,
+    "npub": "npub1k4v0n2qm8z7rj9ce3xhp5dswuy6ta4lgf2e9h8j3n7c5s1p0wq6v8xz2m",
+    "principal": "gix:9d1f4c2a7b3e5081",
+    "parent": null,
+    "issuer": "gix:9d1f4c2a7b3e5081",
+    "description": "Eco-profile agent: declares the eco profile and carries no undeclared profile-specific fields.",
+    "calabash": {
+      "id": 5140,
+      "top": 20,
+      "bottom": 20,
+      "vessel": "Loop"
+    }
+  },
+  "genesis": {
+    "entropy_source": "ifascript/cowrie-v1",
+    "entropy_commitment": "c1b2a3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "seed_hash": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8",
+    "keygen": "gix_kdf_v1+bipon39"
+  },
+  "time": {
+    "birth_block": 975400,
+    "birth_block_hash": "00000000000000000000e6b1f0d3a4c9b8e7d6c5a4b3f2e1d0c9b8a7f6e5d4c3b2",
+    "ots_proof": "receipts/sid_ogun-eco-1.sidhash.txt.ots",
+    "anchored": true,
+    "clock_source": "okf",
+    "ots_status": "complete",
+    "calendar": {
+      "epoch": 3,
+      "cycle": 37,
+      "phase": 4,
+      "basis": "height"
+    }
+  },
+  "character": {
+    "genome_version": 1,
+    "genome_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "renderer_bindings": {
+      "vrm": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "bindings": {
+    "payment": [
+      {
+        "kind": "account",
+        "provider": "sui",
+        "hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    ]
+  },
+  "profiles": {
+    "eco": {
+      "version": "0.1"
+    }
+  },
+  "eco": {
+    "tier": "guardian",
+    "sat_npub": "npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2v9x",
+    "reputation_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "lifecycle": {
+    "state": "live",
+    "history": [
+      {
+        "state": "cast",
+        "at": "2026-12-07T09:15:00Z"
+      },
+      {
+        "state": "live",
+        "at": "2026-12-07T09:30:00Z"
+      }
+    ]
+  },
+  "changelog": [
+    "v1 \u2014 cast under the declared eco profile, anchored and promoted to live"
+  ],
+  "issuer": {
+    "id": "gix:9d1f4c2a7b3e5081",
+    "kid": "gix-test-1"
+  },
+  "acting_hash": "0c09adfeb1bbf44eeca69699f2448d277512dc4db571b297b5c0f389346788aa",
+  "hash": "96966f1c45269424fecb9cf33b77352f20603300e1bb3b0f67471da4e2abe780",
+  "proof": {
+    "alg": "ed25519",
+    "signature": "c32cfb85e700b5fd0952df994730d4352b409aecbce1e4cabd3975760ffeaacb0d1b9e44ecfb0ec01342ca707ff5b2284ebe614b56d28124128a276fd7f32d03"
+  }
+}
