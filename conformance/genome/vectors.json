@@ -1,0 +1,287 @@
+{
+  "suite": "sid-genome",
+  "version": 1,
+  "note": "Genome hash = sha256(SID canonical JSON of the genome), bare lowercase hex. Schema: schema/genome.schema.json.",
+  "vectors": [
+    {
+      "name": "minimal",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v"
+      },
+      "canonical": "{\"schema_version\":\"v\"}",
+      "hash": "754142a36377c2a36351ab5a7ccb0de7698f40564632fcf2f7db4d4b6ea5956f"
+    },
+    {
+      "name": "base",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "sid-character-genome/0.1-draft",
+        "age": 34,
+        "manifest_hash": "abababababababababababababababababababababababababababababababab",
+        "face": {
+          "eyes": {
+            "color": "green",
+            "spacing": "wide"
+          },
+          "jaw": "square"
+        },
+        "hair": {
+          "color": "auburn",
+          "style": "shoulder-length"
+        }
+      },
+      "canonical": "{\"age\":34,\"face\":{\"eyes\":{\"color\":\"green\",\"spacing\":\"wide\"},\"jaw\":\"square\"},\"hair\":{\"color\":\"auburn\",\"style\":\"shoulder-length\"},\"manifest_hash\":\"abababababababababababababababababababababababababababababababab\",\"schema_version\":\"sid-character-genome/0.1-draft\"}",
+      "hash": "a2c20dd115e6133796170583552a9c7d4bc0bde109fad02a1cc34d0efc6d558e"
+    },
+    {
+      "name": "key-order-does-not-matter",
+      "kind": "hash",
+      "genome": {
+        "hair": {
+          "color": "auburn",
+          "style": "shoulder-length"
+        },
+        "face": {
+          "eyes": {
+            "color": "green",
+            "spacing": "wide"
+          },
+          "jaw": "square"
+        },
+        "manifest_hash": "abababababababababababababababababababababababababababababababab",
+        "age": 34,
+        "schema_version": "sid-character-genome/0.1-draft"
+      },
+      "canonical": "{\"age\":34,\"face\":{\"eyes\":{\"color\":\"green\",\"spacing\":\"wide\"},\"jaw\":\"square\"},\"hair\":{\"color\":\"auburn\",\"style\":\"shoulder-length\"},\"manifest_hash\":\"abababababababababababababababababababababababababababababababab\",\"schema_version\":\"sid-character-genome/0.1-draft\"}",
+      "hash": "a2c20dd115e6133796170583552a9c7d4bc0bde109fad02a1cc34d0efc6d558e"
+    },
+    {
+      "name": "unicode-escaped",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v",
+        "face": {
+          "note": "caf\u00e9 \u2615 \ud83d\ude00"
+        }
+      },
+      "canonical": "{\"face\":{\"note\":\"caf\\u00e9 \\u2615 \\ud83d\\ude00\"},\"schema_version\":\"v\"}",
+      "hash": "340307f248df8b1193371440305ad534f1a2c3d263c0d603a06af8eae4dd7b50"
+    },
+    {
+      "name": "del-escaped",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v",
+        "face": {
+          "note": "a\u007fb"
+        }
+      },
+      "canonical": "{\"face\":{\"note\":\"a\\u007fb\"},\"schema_version\":\"v\"}",
+      "hash": "73543b3f90f2061c6fe3b3850ca7d89f1ca746d141bb09ef8168c1890ad487cc"
+    },
+    {
+      "name": "control-chars",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v",
+        "face": {
+          "note": "tab\there\nnewline\u0001"
+        }
+      },
+      "canonical": "{\"face\":{\"note\":\"tab\\there\\nnewline\\u0001\"},\"schema_version\":\"v\"}",
+      "hash": "0d2b7c406a9063c6243844d738f4ce3738c7b2586dc5eb71c694388fb783c68e"
+    },
+    {
+      "name": "integral-float-is-integer",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v",
+        "body": {
+          "height_cm": 178.0,
+          "ratio": 0.5
+        }
+      },
+      "canonical": "{\"body\":{\"height_cm\":178,\"ratio\":0.5},\"schema_version\":\"v\"}",
+      "hash": "23c16b14edb12ec94d15af94810acc25237c5f96ad3bbd638ff9aab09c019244"
+    },
+    {
+      "name": "empty-containers-pruned",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v",
+        "face": {},
+        "tags": [],
+        "hair": {
+          "color": "x",
+          "extra": []
+        }
+      },
+      "canonical": "{\"hair\":{\"color\":\"x\"},\"schema_version\":\"v\"}",
+      "hash": "9325764739cb95237d7f39bc3eb2f1c737f4cba95bd1a280f882b0a65cbcc1af"
+    },
+    {
+      "name": "unknown-section-kept",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v",
+        "future_section": {
+          "b": 1,
+          "a": [
+            2,
+            {
+              "d": 4,
+              "c": 3
+            }
+          ]
+        }
+      },
+      "canonical": "{\"future_section\":{\"a\":[2,{\"c\":3,\"d\":4}],\"b\":1},\"schema_version\":\"v\"}",
+      "hash": "8816ca7a0f5bb3c2a554ba79ff45755d4e80b8d337d082c0d7fdfcbbcdbc6f01"
+    },
+    {
+      "name": "null-kept",
+      "kind": "hash",
+      "genome": {
+        "schema_version": "v",
+        "face": {
+          "scar": null
+        }
+      },
+      "canonical": "{\"face\":{\"scar\":null},\"schema_version\":\"v\"}",
+      "hash": "b7b233e24b92c7d24a5a1ad8a782dfc648e6eeb8c3630f64e4ce7fbe9f238cf9"
+    },
+    {
+      "name": "valid-base",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "sid-character-genome/0.1-draft",
+        "age": 34,
+        "manifest_hash": "abababababababababababababababababababababababababababababababab",
+        "face": {
+          "eyes": {
+            "color": "green",
+            "spacing": "wide"
+          },
+          "jaw": "square"
+        },
+        "hair": {
+          "color": "auburn",
+          "style": "shoulder-length"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "valid-minimal",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v"
+      },
+      "valid": true
+    },
+    {
+      "name": "valid-age-floor",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "age": 20
+      },
+      "valid": true
+    },
+    {
+      "name": "valid-unknown-sections-pass-through",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "anything": {
+          "goes": [
+            1,
+            2
+          ]
+        },
+        "x": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "invalid-missing-schema-version",
+      "kind": "valid",
+      "genome": {
+        "age": 30
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-empty-schema-version",
+      "kind": "valid",
+      "genome": {
+        "schema_version": ""
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-age-below-floor",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "age": 19
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-age-string",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "age": "34"
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-age-float",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "age": 34.5
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-manifest-hash-not-hex",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "manifest_hash": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-manifest-hash-prefixed",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "manifest_hash": "sha256:abababababababababababababababababababababababababababababababab"
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-manifest-hash-uppercase",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "manifest_hash": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid-section-not-object",
+      "kind": "valid",
+      "genome": {
+        "schema_version": "v",
+        "hair": "auburn"
+      },
+      "valid": false
+    }
+  ]
+}

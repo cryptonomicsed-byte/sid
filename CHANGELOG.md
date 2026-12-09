@@ -34,6 +34,9 @@ Design note: `docs/v2-design.md`.
 - CI workflow (`ci/github-actions-ci.yml`, to be moved to `.github/workflows/`):
   `npm test`, all Python runners, regenerate-and-diff.
 - `docs/v2-design.md`, this changelog.
+- Genome (stacked branch `feat/sid-genome-schema`): `schema/genome.schema.json`, `spec/genome.md`, `genomeHash` / `genome_hash` (SHA-256 of SID canonical JSON), 23 shared vectors in `conformance/genome/`.
+- sid/0.1 compatibility gate: `conformance/golden-0.1/` (frozen from `756d8d8`) with `run_golden_01.py` and `golden01.test.ts`.
+- README states plainly that anchoring is required-by-design in 0.1 and optional in 0.2.
 
 ### Changed
 - `sid/0.1` documents are checked by exactly the 0.1 rules again: 0.2 sections and

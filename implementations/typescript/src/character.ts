@@ -12,6 +12,9 @@
  * certificate it received from someone else.
  */
 
+import { createHash } from "crypto";
+import { canonicalJson } from "./canonical";
+
 const HEX64 = /^[0-9a-f]{64}$/;
 const isHex64 = (v: any): boolean => typeof v === "string" && HEX64.test(v);
 const isObject = (v: any): boolean => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -86,4 +89,17 @@ export function validateBindings(b: any): string[] {
   }
 
   return errors;
+}
+
+// ── genome hash ──────────────────────────────────────────────────────────────
+/** SID canonical JSON of a genome document. Unlike `canonicalHash` it keeps
+ *  every key (a genome has no `hash` field to leave out). */
+export function genomeCanonicalJson(genome: any): string {
+  return canonicalJson(genome);
+}
+
+/** The hash `character.genome_hash` commits to: sha256 of the genome's SID
+ *  canonical JSON, bare lowercase hex. */
+export function genomeHash(genome: any): string {
+  return createHash("sha256").update(canonicalJson(genome), "utf8").digest("hex");
 }

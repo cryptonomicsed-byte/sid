@@ -2,7 +2,9 @@
 
 **The agent birth certificate.** A versioned, hash-chained, agent-readable document whose
 issuance *constitutes* an agent — identity, genesis, time, capabilities, memory, provenance,
-lifecycle — with every version anchorable to a trustless clock.
+lifecycle. In `sid/0.1` every version is meant to be anchored to a Bitcoin-based clock;
+in `sid/0.2` anchoring is optional (the issuer signature says who vouches, an anchor adds
+proof of when) — see `spec/sid-0.2.md` §10.
 
 - **Format:** `sid/0.2` (draft); `sid/0.1` documents remain valid and verify unchanged
 - **Companion formats:** `sid-runtime/0.2` (signed runtime statements), `helix-qr/1` (signed QR pointers)
@@ -147,6 +149,9 @@ also carries `issuer` and `proof` and an `issuer` tag (`spec/sid-0.2.md` §15).
 | `conformance/vectors.json` + `run_vectors.py` | Structural vectors, both formats (the 12 original 0.1 vectors are the regression gate) |
 | `conformance/v0.2/` + `run_vectors_02.py` | Trust-layer vectors, signed fixtures, `trust.json`, `test-keys.json` (PUBLIC TEST KEYS), `generate.py` |
 | `conformance/qr/` + `run_vectors_qr.py` | `helix-qr/1` vectors and `generate.py` |
+| `schema/genome.schema.json` + `spec/genome.md` | The renderer-independent character genome that `character.genome_hash` commits to |
+| `conformance/genome/` + `run_vectors_genome.py` | Genome hash and schema vectors (also used by `sid-render-adapters`) |
+| `conformance/golden-0.1/` + `run_golden_01.py` | The sid/0.1 compatibility gate: fixtures and the 12 original vectors frozen from commit `756d8d8` |
 | `ci/github-actions-ci.yml` | CI workflow, ready to install (move to `.github/workflows/ci.yml`): `npm test`, every Python runner, and a check that regenerated vectors do not differ |
 
 ## Code
@@ -172,6 +177,8 @@ deep imports working.
 python3 conformance/run_vectors.py      # structural, both formats
 python3 conformance/run_vectors_02.py   # sid/0.2 trust layer
 python3 conformance/run_vectors_qr.py   # helix-qr/1
+python3 conformance/run_vectors_genome.py   # genome hash + schema (schema checks need `pip install jsonschema`)
+python3 conformance/run_golden_01.py    # sid/0.1 compatibility gate
 ```
 
 ## Conformance

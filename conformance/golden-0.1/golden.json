@@ -1,0 +1,18 @@
+{
+  "source_commit": "756d8d8",
+  "note": "Frozen copies of the sid/0.1 fixtures and the 12 original vectors, taken verbatim from commit 756d8d8 (the last commit before V2). These values must never change.",
+  "fixtures": {
+    "minimal-sid": {
+      "file_sha256": "f9d08a62704fde7fa76cb5f0d39ac31dc5945431172e7526634b660b6f773233",
+      "hash": "383ca3c27b44471b60071ae2f353ba50a2f7f2d7cf72492b8b9e9e6dc975f40e",
+      "acting_hash": "b8bcbda63f2b84b2f1dbdbad6f91e0bcb2e7afdecb6b4724170f84ed9bdfa22e",
+      "ok": true
+    },
+    "full-sid": {
+      "file_sha256": "5fa780b94e6659da48563edf4c1d0d4c61607c38e27ae2bc1972696300cb2855",
+      "hash": "961abe732d89a96b9ec75f5f07b84c62247969a953949ed02d095ebefbb5b0e3",
+      "acting_hash": "7c0d2cc04708e401094210ce3c11c49e9d24a747d87e86d66c9b7ebc5b1dcda6",
+      "ok": true
+    }
+  }
+}
