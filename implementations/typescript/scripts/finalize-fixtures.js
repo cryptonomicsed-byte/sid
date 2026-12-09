@@ -10,7 +10,7 @@ const path = require("path");
 const s = require(path.join(__dirname, "..", "dist", "sid.js"));
 
 const root = path.join(__dirname, "..", "..", "..");
-const files = ["minimal-sid.json", "full-sid.json", "core-only-0.2.json", "eco-profile-0.2.json"];
+const files = ["minimal-sid.json", "full-sid.json"];
 
 for (const name of files) {
   const p = path.join(root, "conformance", "fixtures", name);

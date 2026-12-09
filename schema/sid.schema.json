@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/cryptonomicsed-byte/sid/schema/sid.schema.json",
   "title": "SID — Sovereign ID / Super Intelligence Document",
-  "description": "Agent birth certificate, formats sid/0.1 and sid/0.2. Schema validity alone does not prove the hash or the chain — run verifySid() as well.",
+  "description": "Agent birth certificate, format sid/0.1. Schema validity alone does not prove the hash or the chain — run verifySid() as well.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -17,10 +17,7 @@
   ],
   "properties": {
     "format": {
-      "enum": [
-        "sid/0.1",
-        "sid/0.2"
-      ]
+      "const": "sid/0.1"
     },
     "id": {
       "type": "string",
@@ -492,196 +489,6 @@
     },
     "appendix": {
       "type": "object"
-    },
-    "character": {
-      "type": "object",
-      "description": "sid/0.2 canonical character identity. Assets stay external; only hashes enter the certificate.",
-      "required": [
-        "genome_version",
-        "genome_hash"
-      ],
-      "properties": {
-        "genome_version": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "genome_hash": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "manifest_hash": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          ]
-        },
-        "voice_profile_hash": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          ]
-        },
-        "renderer_bindings": {
-          "type": "object",
-          "description": "renderer name -> 64-hex adapter hash",
-          "additionalProperties": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        },
-        "reference_sheet_hashes": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        }
-      },
-      "additionalProperties": true
-    },
-    "bindings": {
-      "type": "object",
-      "description": "sid/0.2 hashed contact/payment references. Never a credential.",
-      "properties": {
-        "contact": {
-          "$ref": "#/$defs/bindingList"
-        },
-        "payment": {
-          "$ref": "#/$defs/bindingList"
-        }
-      },
-      "additionalProperties": true
-    },
-    "profiles": {
-      "type": "object",
-      "description": "sid/0.2 declared optional profiles: name -> { version }.",
-      "propertyNames": {
-        "enum": [
-          "eco",
-          "studio/agency",
-          "game/npc"
-        ]
-      },
-      "additionalProperties": {
-        "type": "object",
-        "required": [
-          "version"
-        ],
-        "properties": {
-          "version": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "additionalProperties": true
-      }
-    },
-    "eco": {
-      "type": "object",
-      "description": "Profile-specific field: requires a declared eco profile."
-    },
-    "studio": {
-      "type": "object",
-      "description": "Profile-specific field: requires a declared studio/agency profile."
-    },
-    "npc": {
-      "type": "object",
-      "description": "Profile-specific field: requires a declared game/npc profile."
-    }
-  },
-  "allOf": [
-    {
-      "if": {
-        "required": [
-          "eco"
-        ]
-      },
-      "then": {
-        "required": [
-          "profiles"
-        ],
-        "properties": {
-          "profiles": {
-            "required": [
-              "eco"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "studio"
-        ]
-      },
-      "then": {
-        "required": [
-          "profiles"
-        ],
-        "properties": {
-          "profiles": {
-            "required": [
-              "studio/agency"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "npc"
-        ]
-      },
-      "then": {
-        "required": [
-          "profiles"
-        ],
-        "properties": {
-          "profiles": {
-            "required": [
-              "game/npc"
-            ]
-          }
-        }
-      }
-    }
-  ],
-  "$defs": {
-    "bindingList": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "kind",
-          "hash"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "minLength": 1
-          },
-          "hash": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "provider": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": true
-      }
     }
   }
 }
