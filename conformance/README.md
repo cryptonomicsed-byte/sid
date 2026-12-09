@@ -83,9 +83,31 @@ python3 conformance/run_vectors_qr.py
 `helix-qr/1` reference, resolution-envelope and resolution vectors, made by
 `generate.py` with the same public test keys. See `qr/README.md`.
 
+## Genome — `conformance/genome/`
+
+```sh
+python3 conformance/run_vectors_genome.py
+```
+
+23 vectors: the genome hash (`canonical` string and SHA-256 for ten genomes, including
+non-ASCII, DEL, control characters, floats and pruned empties) and whether
+`schema/genome.schema.json` accepts a genome. Made by `generate.py`. `sid-render-adapters`
+runs the same file, so both repositories hash a genome the same way.
+
+## sid/0.1 compatibility gate — `conformance/golden-0.1/`
+
+```sh
+python3 conformance/run_golden_01.py
+```
+
+Frozen copies of the two 0.1 fixtures and the 12 original vectors from commit `756d8d8`
+(the last commit before V2). The gate fails if the frozen bytes change, if a live fixture
+drifts from its frozen copy, if a fixture's `hash`, `acting_hash` or verdict changes, or
+if any original vector changes verdict. The TypeScript twin is `golden01.test.ts`.
+
 ## Continuous integration
 
-`ci/github-actions-ci.yml` runs `npm test`, all three Python runners, and then
+`ci/github-actions-ci.yml` runs `npm test`, all the Python runners, and then
 regenerates every vector file and fails if `git diff` shows any change. It is
 inactive until moved to `.github/workflows/ci.yml` (see the comment at its top).
 
